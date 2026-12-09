@@ -10,7 +10,8 @@ Built for academic game tournaments but works for any head-to-head round-robin e
 - Each player plays every game exactly once
 - Each player has exactly one match per round
 - **Odd player count?** One player per round gets a BYE and plays a stand-in (parent, coach, etc.)
-- **Make-up round** automatically generated so BYE players each get a real opponent for the game they missed
+- **Make-up round** automatically generated so BYE players each get a real opponent for the game they missed. Volunteers are spread out, new opponents are preferred, and nobody is double-booked: if one round can't fit every make-up game (e.g. 9 kids and 5 BYEs), a short extra make-up round is added
+- Bad input (duplicate names, missing files, a typo in `--avoid`) stops with a one-line error instead of a traceback
 - Outputs an **organizer schedule** and individual **player cards** (toggle off with `--no-player-cards`)
 
 ## Quickstart
@@ -29,9 +30,9 @@ python scheduler.py --names "Ada,Ben,Cleo,Dan"
 python scheduler.py --names-file roster.txt --games-file games.txt
 ```
 
-## Weekly pairings with `--offset`
+## Weekly variation with `--offset`
 
-The default schedule is deterministic — same input, same output every time. Use `--offset` to get fresh matchups each week without randomness:
+The default schedule is deterministic — same input, same output every time. Use `--offset` to rotate it each week without randomness:
 
 ```bash
 python scheduler.py --names-file roster.txt             # week 1
@@ -39,7 +40,17 @@ python scheduler.py --names-file roster.txt --offset 1  # week 2
 python scheduler.py --names-file roster.txt --offset 2  # week 3
 ```
 
-Max unique offsets = number of players - 1. After that, pairings cycle and the script will warn you.
+An offset changes **who you meet in each game**. It doesn't guarantee new opponents: when the number of games is close to the number of players, everyone meets nearly everyone every week anyway (6 kids, 5 games = everyone plays everyone). With bigger groups, larger jumps (for example `--offset 4` with 9 kids and 5 games) repeat fewer matchups.
+
+Distinct offsets = players - 1 for an even group, or players for an odd group. After that, pairings cycle and the script warns you.
+
+## Keeping kids apart with `--avoid`
+
+```bash
+python scheduler.py --names-file roster.txt --avoid "Ada Lin,Ben Lin" --avoid "Cleo Park,Dan Park"
+```
+
+Picks the first rotation (starting at `--offset`) where those pairs never play each other, including make-up games. Names must match the roster. If no rotation works (for example when everyone plays everyone), it says so.
 
 ## Random pairings with `--shuffle`
 
@@ -56,7 +67,7 @@ python scheduler.py --names-file roster.txt --shuffle --seed 42 # reproducible
 python scheduler.py --names-file roster.txt --validate schedule-march-25.md
 ```
 
-Compares the generated organizer schedule against a saved reference file and reports any differences.
+Compares the generated organizer schedule against a saved reference file and prints a diff of any differences. Exits with status 1 on a mismatch, so it works in scripts.
 
 ## Config file (optional)
 
@@ -91,5 +102,14 @@ When `config.py` is present, `python scheduler.py` uses it automatically. CLI fl
 | `--offset N` | Shift pairings N steps (deterministic weekly rotation) |
 | `--shuffle` | Randomize player order |
 | `--seed N` | Seed for reproducible shuffle (use with `--shuffle`) |
+| `--avoid "A,B"` | Never pair A and B, e.g. siblings (repeatable) |
 | `--no-player-cards` | Print organizer schedule only |
-| `--validate FILE` | Compare output against a reference schedule file |
+| `--validate FILE` | Compare output against a reference schedule file (exits 1 on mismatch) |
+
+## Tests
+
+```bash
+python -m unittest test_scheduler
+```
+
+Checks every roster size from 2 to 30 against 1–8 games (no double-booking, every kid plays every game once, every BYE gets a make-up game) plus the CLI error paths.
